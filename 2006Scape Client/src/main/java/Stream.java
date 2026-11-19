@@ -216,7 +216,7 @@ public final class Stream extends NodeSub {
 		byte abyte0[] = new byte[i];
 		readBytes(i, 0, abyte0);
 		BigInteger biginteger2 = new BigInteger(abyte0);
-		BigInteger biginteger3 = biginteger2.modPow(ClientSettings.RSA_EXPONENT, ClientSettings.RSA_MODULUS);
+		BigInteger biginteger3 = biginteger2.modPow(ClientSettings.RSA_EXPONENT, ClientSettings.getRsaModulus());
 		byte abyte1[] = biginteger3.toByteArray();
 		currentOffset = 0;
 		writeWordBigEndian(abyte1.length);

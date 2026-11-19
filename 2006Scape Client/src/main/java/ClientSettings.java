@@ -139,7 +139,27 @@ public class ClientSettings {
      */
     public final static int UID = 314268572;
 
+    /**
+     * The RSA Modulus Used By World 1 And By Local Servers (Matches The Server's Constants.RSA_MODULUS)
+     */
     public static final BigInteger RSA_MODULUS = new BigInteger("91553247461173033466542043374346300088148707506479543786501537350363031301992107112953015516557748875487935404852620239974482067336878286174236183516364787082711186740254168914127361643305190640280157664988536979163450791820893999053469529344247707567448479470137716627440246788713008490213212272520901741443");
+    /**
+     * The RSA Modulus Used By Live World 2, Which Has Its Own Key Pair
+     * Taken From The Official client_world2.jar (Updated Nov 15 2026)
+     */
+    public static final BigInteger RSA_MODULUS_WORLD_2 = new BigInteger("105671533889935113930032798817173309665645749972874065878975551391624311406946610598332417740386014152223180283013990692393874942175551631323648146480676428713417796086072290955175170107256185305393998425131375985819856849365115340470088464270765096176992369712863418776807586608733303445860230390206646058157");
     public static final BigInteger RSA_EXPONENT = new BigInteger("65537");
+
+    /**
+     * Returns The RSA Modulus For The Server Being Connected To
+     * Local Servers Always Use RSA_MODULUS Since That Is The Key Pair Shipped With The Server
+     */
+    public static BigInteger getRsaModulus() {
+        boolean localServer = SERVER_IP.equals("localhost") || SERVER_IP.equals("127.0.0.1");
+        if (SERVER_WORLD == 2 && !localServer) {
+            return RSA_MODULUS_WORLD_2;
+        }
+        return RSA_MODULUS;
+    }
 
 }
