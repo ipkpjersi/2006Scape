@@ -503,6 +503,12 @@ public class Commands implements PacketType {
                 break;
             case "tele":
                 if (player.connectedFrom.equals("127.0.0.1")) {
+                    // Named location: entrance to the Barrows
+                    if (arguments.length == 1 && arguments[0].equalsIgnoreCase("barrows")) {
+                        player.getPlayerAssistant().movePlayer(3565, 3308, 0);
+                        player.getPacketSender().sendMessage("Teleported to barrows.");
+                        return;
+                    }
                     try {
                         if (arguments.length < 1) {
                             player.getPacketSender().sendMessage("Must specify coordinates or a city: ::tele 3222 3218 0 or ::tele varrock");
@@ -1017,11 +1023,6 @@ public class Commands implements PacketType {
                 } else {
                     player.getPacketSender().sendMessage("You must specify an id: ::pnpc id");
                 }
-                break;    
-            case "barrows":
-                // Middle of the Barrows hills, on Ahrim's mound next to his crypt exit
-                player.getPlayerAssistant().movePlayer(3565, 3288, 0);
-                player.getPacketSender().sendMessage("You teleport to the Barrows.");
                 break;
             case "mypos":
                 player.getPacketSender().sendMessage("X: " + player.absX);
