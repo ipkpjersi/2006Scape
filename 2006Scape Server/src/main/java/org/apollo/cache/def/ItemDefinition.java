@@ -98,7 +98,7 @@ public final class ItemDefinition {
 		}
 		return definitions[id];
 	}
-	
+
 	/**
 	 * Alias for lookup(id)
 	 * Gets the item definition for the specified id.

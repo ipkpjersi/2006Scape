@@ -32,7 +32,8 @@ public class AttackPlayer implements PacketType {
 			}
 			
 			if (player.inDuelArena() && !player.duelingArena()) {
-				player.getChallengePlayer().processPacket(player, packet);
+				player.getDueling().requestDuel(player.playerIndex);
+				return;
 			}
 
 			if (player.respawnTimer > 0) {

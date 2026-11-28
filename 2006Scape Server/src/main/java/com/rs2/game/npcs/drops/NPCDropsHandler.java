@@ -14,7 +14,6 @@ import java.io.FileReader;
  */
 
 public class NPCDropsHandler {
-
     private static NpcDrop[] npcDrops;
 
     /*public static int // found on http://runescape.wikia.com/wiki/Drop rate

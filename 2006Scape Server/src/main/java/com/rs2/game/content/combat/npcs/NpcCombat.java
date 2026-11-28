@@ -158,15 +158,12 @@ public class NpcCombat {
 				NpcHandler.npcs[i].killerId = 0;
 				return;
 			}
-			//System.out.println("distance is: " + Misc.distance(c.getX(), c.getY(), NpcHandler.npcs[i].getX(),  NpcHandler.npcs[i].getY()));
 			if (!NpcData.goodDistanceNpc(NpcHandler.npcs[i].npcId, c.getX(), c.getY(), NpcData.distanceRequired(NpcHandler.npcs[i].npcId)) || NpcData.inNpc(NpcHandler.npcs[i].npcId, c.getX(), c.getY())) {
 				return;
 			}
-			//System.out.println("distance seems good!");
 			NpcHandler.npcs[i].facePlayer(c);
 			boolean special = false;//specialCase(c,i);
 			if (NpcData.checkClip(NpcHandler.npcs[i]) || special) {
-				//System.out.println("clip seems good!");
 				if (c.respawnTimer <= 0) {
 					NpcHandler.npcs[i].facePlayer(c);
 					NpcHandler.npcs[i].attackTimer = NpcData.getNpcDelay(i);
@@ -429,13 +426,11 @@ public class NpcCombat {
 			break;
 		case TZTOKJAD:
 			int r3 = 0;
-			if (NpcHandler
-					.goodDistance(
-							NpcHandler.npcs[i].absX,
-							NpcHandler.npcs[i].absY,
-							PlayerHandler.players[NpcHandler.npcs[i].spawnedBy].absX,
-							PlayerHandler.players[NpcHandler.npcs[i].spawnedBy].absY,
-							1)) {
+			if (NpcData.goodDistanceNpc(
+					i,
+					PlayerHandler.players[NpcHandler.npcs[i].spawnedBy].absX,
+					PlayerHandler.players[NpcHandler.npcs[i].spawnedBy].absY,
+					1)) {
 				r3 = Misc.random(2);
 			} else {
 				r3 = Misc.random(1);

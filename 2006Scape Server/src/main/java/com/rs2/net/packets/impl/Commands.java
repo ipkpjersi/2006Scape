@@ -1,6 +1,5 @@
 package com.rs2.net.packets.impl;
 
-import static com.rs2.game.npcs.drops.NPCDropsHandler.*;
 import static com.rs2.util.GameLogger.writeLog;
 
 import java.util.*;
@@ -8,22 +7,19 @@ import java.util.*;
 import com.rs2.Connection;
 import com.rs2.Constants;
 import com.rs2.GameEngine;
+import com.rs2.event.impl.AdminCommandEvent;
+import com.rs2.event.impl.CommandEvent;
+import com.rs2.event.impl.DeveloperCommandEvent;
+import com.rs2.event.impl.ModeratorCommandEvent;
 import com.rs2.game.bots.BotHandler;
-import com.rs2.game.content.combat.magic.SpellTeleport;
 import com.rs2.game.npcs.NPCDefinition;
 import com.rs2.game.npcs.NpcHandler;
-import com.rs2.game.npcs.drops.ItemDrop;
-import com.rs2.game.npcs.drops.NPCDropsHandler;
-import org.apollo.cache.def.ItemDefinition;
 import com.rs2.game.players.*;
 import com.rs2.game.players.antimacro.AntiSpam;
-import com.rs2.integrations.discord.JavaCord;
 import com.rs2.net.Packet;
 import com.rs2.net.packets.PacketType;
 import com.rs2.util.Misc;
-import com.rs2.util.NpcDrop;
 import com.rs2.world.clip.Region;
-import org.apollo.cache.def.ItemDefinition;
 
 import java.util.Calendar;
 import java.util.GregorianCalendar;
@@ -33,107 +29,35 @@ public class Commands implements PacketType {
 
     @Override
     public void processPacket(Player player, Packet packet) {
-        String[] messageArr = packet.readString().split(" ");
+        String fullPacket = packet.readString();
+        String[] messageArr = fullPacket.split(" ");
         String playerCommand = messageArr[0];
         String[] commandArguments = Arrays.copyOfRange(messageArr, 1, messageArr.length);
+
         if ((playerCommand.startsWith("ban") || playerCommand.startsWith("ip") || playerCommand.startsWith("mute") || playerCommand.startsWith("un")) && player.playerRights > 0 && player.playerRights < 4) {
             writeLog(player.playerName, "commands", player.playerName + " used command: " + playerCommand);
         }
         if (player.playerRights >= 0) {
             playerCommands(player, playerCommand, commandArguments);
+            player.post(new CommandEvent(playerCommand, fullPacket, commandArguments));
         }
         if (player.playerRights >= 1) {
             moderatorCommands(player, playerCommand, commandArguments);
+            player.post(new ModeratorCommandEvent(playerCommand, fullPacket, commandArguments));
         }
         if (player.playerRights >= 2 && player.playerRights < 4) {
             adminCommands(player, playerCommand, commandArguments);
+            player.post(new AdminCommandEvent(playerCommand, fullPacket, commandArguments));
         }
         if (player.playerRights == 3) {
             developerCommands(player, playerCommand, commandArguments);
+            player.post(new DeveloperCommandEvent(playerCommand, fullPacket, commandArguments));
         }
     }
 
     public static void playerCommands(Player player, String playerCommand, String[] arguments) {
         switch (playerCommand.toLowerCase()) {
-            case "npcdrops":
-            case "searchdrops":
-            case "searchnpcdrops":
-            case "drops": // Possible usage: ::drops scim
-                boolean found = false;
-            
-                // Check if arguments are provided (item ID or name)
-                if (arguments.length < 1) {
-                    player.getPacketSender().sendMessage("Please provide an item ID or name.");
-                    break;
-                }
-            
-                // If the argument can be parsed as an integer, treat it as an item ID
-                try {
-                    int itemId = Integer.parseInt(arguments[0]);
-                    
-                    // Search by item ID
-                    for (NpcDrop npcDrop : NPCDropsHandler.getNpcDrops()) {
-                        for (ItemDrop itemDrop : npcDrop.getItems()) {
-                            if (itemDrop.item_id == itemId) {  // Check if the item ID matches
-                                // Get NPC info
-                                String npcName = NPCDefinition.forId(npcDrop.getId()).getName();
-                                int npcCombatLevel = NPCDefinition.forId(npcDrop.getId()).getCombat();
-                                if (npcCombatLevel > 0) {
-                                    // Display NPC details with println
-                                    System.out.println("NPC ID: " + npcDrop.getId() + 
-                                                       " | Name: " + npcName + 
-                                                       " | Combat Level: " + npcCombatLevel +
-                                                       " | Item ID: " + itemDrop.item_id +
-                                                       " | Drop Chance: " + itemDrop.chance);
-                                    found = true;
-                                }
-                            }
-                        }
-                    }
-            
-                } catch (NumberFormatException e) {
-                    // If the argument is not a valid integer, assume it's an item name and search by name
-                    String itemName = arguments[0].toLowerCase();
-            
-                    // Search by item name
-                    for (NpcDrop npcDrop : NPCDropsHandler.getNpcDrops()) {
-                        for (ItemDrop itemDrop : npcDrop.getItems()) {
-                            if (ItemDefinition.forId(itemDrop.item_id) == null || ItemDefinition.forId(itemDrop.item_id).getName() == null) { // Check if the item is null, since there can be placeholder items in the cache
-                                System.out.println("Skipping null item ID: " + itemDrop.item_id);
-                                continue;
-                            }
-                            String dropItemName = ItemDefinition.forId(itemDrop.item_id).getName().toLowerCase();
-                            if (dropItemName.contains(itemName)) {  // Check if the name matches (case insensitive)
-                                // Get NPC info
-                                String npcName = NPCDefinition.forId(npcDrop.getId()).getName();
-                                int npcCombatLevel = NPCDefinition.forId(npcDrop.getId()).getCombat();
-                                if (npcCombatLevel > 0) {
-                                    // Display NPC details with println
-                                    System.out.println("NPC ID: " + npcDrop.getId() + 
-                                                       " | Name: " + npcName + 
-                                                       " | Combat Level: " + npcCombatLevel +
-                                                       " | Item ID: " + itemDrop.item_id +
-                                                       " | Item Name: " + dropItemName +
-                                                       " | Drop Chance: " + itemDrop.chance);
-                                    found = true;
-                                }
-                            }
-                        }
-                    }
-                }
-            
-                if (!found) {
-                    player.getPacketSender().sendMessage("No NPCs found with the specified item ID or name.");
-                }
-                // Print message indicating drops info was sent
-                player.getPacketSender().sendMessage("Sent drops info");
-            
-                break;
             case "stuck":
-                if(JavaCord.token != null) {
-                    if (JavaCord.api != null && JavaCord.api.getTextChannelById(JavaCord.logChannelId).isPresent())
-                        JavaCord.api.getTextChannelById(JavaCord.logChannelId).get().sendMessage(player.playerName + " used ::stuck at X/Y: " + player.absX + "/" + player.absY);
-                }
                 System.err.println("Player " + player.playerName + " used ::stuck at X/Y: " + player.absX + "/" + player.absY);
                 player.getPlayerAssistant().spellTeleport(Constants.RESPAWN_X, Constants.RESPAWN_Y, 0);
                 break;
@@ -149,11 +73,6 @@ public class Commands implements PacketType {
                     long secondsLeft = TimeUnit.MILLISECONDS.toSeconds(remainingTime) - TimeUnit.MINUTES.toSeconds(minutesLeft);
                     player.getPacketSender().sendMessage("You need to wait " + minutesLeft + " minutes and " + secondsLeft + " seconds to use home teleport again.");
                 }
-                break;
-            case "link":
-                player.setDiscordCode(arguments[0]);
-                player.getPacketSender().sendMessage("Your Account has now been linked with Discord User ID:");
-                player.getPacketSender().sendMessage(player.getDiscordCode());
                 break;
             case "myxprate":
             case "checkxprate":
@@ -229,35 +148,6 @@ public class Commands implements PacketType {
                         c2.getPacketSender().sendMessage(msg);
                         player.lastYell = System.currentTimeMillis();
                     }
-                }
-                break;
-            case "claimvote":
-                if (!GameEngine.ersSecret.equals("")) {
-                    final String playerName = player.playerName;
-
-                    com.everythingrs.vote.Vote.service.execute(new Runnable() {
-                        @Override
-                        public void run() {
-                            try {
-                                int currentPoints = player.votePoints;
-                                com.everythingrs.vote.Vote[] reward = com.everythingrs.vote.Vote.reward(GameEngine.ersSecret, playerName, "1", "all");
-                                if (reward[0].message != null) {
-                                    player.getPacketSender().sendMessage(reward[0].message);
-                                    return;
-                                }
-                                player.votePoints = (currentPoints + reward[0].give_amount);
-                                //player.getActionSender().sendMessage("Thank you for voting! You now have " + reward[0].vote_points + " vote points.");
-                                player.getPacketSender().sendMessage(
-                                        "Thank you for voting! You now have " + player.votePoints + " vote points.");
-                            } catch (Exception e) {
-                                player.getPacketSender().sendMessage("Api Services are currently offline. Please check back shortly");
-                                e.printStackTrace();
-                            }
-                        }
-
-                    });
-                } else {
-                    player.getPacketSender().sendMessage("Voting Is Not Enabled");
                 }
                 break;
             case "coords":
@@ -501,58 +391,6 @@ public class Commands implements PacketType {
             case "uptime":
                 player.getPacketSender().sendMessage("The server has now been online for: " + Misc.getServerUptime(GameEngine.getServerStartTime()));
                 break;
-            case "tele":
-                if (player.connectedFrom.equals("127.0.0.1")) {
-                    // Named location: entrance to the Barrows
-                    if (arguments.length == 1 && arguments[0].equalsIgnoreCase("barrows")) {
-                        player.getPlayerAssistant().movePlayer(3565, 3308, 0);
-                        player.getPacketSender().sendMessage("Teleported to barrows.");
-                        return;
-                    }
-                    try {
-                        if (arguments.length < 1) {
-                            player.getPacketSender().sendMessage("Must specify coordinates or a city: ::tele 3222 3218 0 or ::tele varrock");
-                            return;
-                        }
-                        boolean numericTele;
-                        try {
-                            Integer.parseInt(arguments[0]);
-                            numericTele = true;
-                        } catch (NumberFormatException notNumber) {
-                            numericTele = false;
-                        }
-                        if (!numericTele) {
-                            String cityName = String.join("_", arguments).toUpperCase();
-                            SpellTeleport city = null;
-                            for (SpellTeleport t : SpellTeleport.values()) {
-                                if (t.getType().equals("modern") && t.name().equals(cityName)) {
-                                    city = t;
-                                    break;
-                                }
-                            }
-                            if (city == null) {
-                                player.getPacketSender().sendMessage("Unknown city. Valid: varrock, lumbridge, falador, camelot, ardougne, watchtower, trollheim, ape_atoll");
-                                return;
-                            }
-                            player.getPlayerAssistant().movePlayer(city.getDestX(), city.getDestY(), city.getDestZ());
-                            player.getPacketSender().sendMessage("Teleported to " + city.name().toLowerCase().replace('_', ' ') + ".");
-                            return;
-                        }
-                        if (arguments.length < 2) {
-                            player.getPacketSender().sendMessage("Must specify x, y and optionally z coordinates: ::tele 3222 3218 0");
-                            return;
-                        }
-                        if (arguments.length == 3)
-                            player.getPlayerAssistant().movePlayer(Integer.parseInt(arguments[0]), Integer.parseInt(arguments[1]), Integer.parseInt(arguments[2]));
-                        else
-                            player.getPlayerAssistant().movePlayer(Integer.parseInt(arguments[0]), Integer.parseInt(arguments[1]), player.heightLevel);
-                    } catch (Exception e) {
-                        player.getPacketSender().sendMessage("Invalid coordinates");
-                    }
-                } else {
-                    player.getPacketSender().sendMessage("Can't tele with ip " + player.connectedFrom);
-                }
-                break;
             case "close_interface":
                 player.getPacketSender().closeAllWindows();
                 break;
@@ -565,9 +403,6 @@ public class Commands implements PacketType {
                         String logMsg = player.playerName + " used ::forcekill on " + player.playerName + " at X/Y: " + player.absX + "/" + player.absY;
                         writeLog(player.playerName, "forcekill", logMsg);
                         System.err.println(logMsg);
-                        if (JavaCord.token != null && JavaCord.api != null && JavaCord.api.getTextChannelById(JavaCord.logChannelId).isPresent()) {
-                            JavaCord.api.getTextChannelById(JavaCord.logChannelId).get().sendMessage(logMsg);
-                        }
                     } else {
                         // Kill another player (moderator+ only) - Show confirmation dialogue
                         if (player.playerRights < 1) {
@@ -600,9 +435,6 @@ public class Commands implements PacketType {
                                 + " | Mod location X/Y: " + player.absX + "/" + player.absY;
                         writeLog(player.playerName, "commands", logMsg);
                         System.err.println(logMsg);
-                        if (JavaCord.token != null && JavaCord.api != null && JavaCord.api.getTextChannelById(JavaCord.logChannelId).isPresent()) {
-                            JavaCord.api.getTextChannelById(JavaCord.logChannelId).get().sendMessage(logMsg);
-                        }
                     }
                 } catch (Exception e) {
                     player.getPacketSender().sendMessage("An error occurred.");
@@ -1125,127 +957,6 @@ public class Commands implements PacketType {
                 } catch (Exception e) {
                 }
                 break;
-            case "spellbook":
-                if (player.inWild()) {
-                    return;
-                }
-                String spellbookTarget = arguments.length > 0 ? arguments[0].toLowerCase() : "swap";
-                boolean toModern;
-                switch (spellbookTarget) {
-                    case "modern":
-                    case "normal":
-                        toModern = true;
-                        break;
-                    case "ancient":
-                    case "ancients":
-                        toModern = false;
-                        break;
-                    case "swap":
-                    case "toggle":
-                        toModern = player.playerMagicBook == 1;
-                        break;
-                    default:
-                        player.getPacketSender().sendMessage("Usage: ::spellbook [modern|ancient|swap]");
-                        return;
-                }
-                if (toModern) {
-                    if (player.playerMagicBook == 0) {
-                        player.getPacketSender().sendMessage("You are already on the modern spellbook.");
-                        return;
-                    }
-                    player.getPacketSender().setSidebarInterface(6, 1151); // modern
-                    player.playerMagicBook = 0;
-                    player.getPacketSender().sendMessage("You feel a drain on your memory.");
-                    player.autocastId = -1;
-                    player.getPlayerAssistant().resetAutocast();
-                } else {
-                    if (player.playerMagicBook == 1) {
-                        player.getPacketSender().sendMessage("You are already on the ancient spellbook.");
-                        return;
-                    }
-                    player.playerMagicBook = 1;
-                    player.getPacketSender().setSidebarInterface(6, 12855);
-                    player.getPacketSender().sendMessage("An ancient wisdomin fills your mind.");
-                    player.getPlayerAssistant().resetAutocast();
-                }
-                break;
-            case "item":
-                try {
-                    if (arguments.length == 0) {
-                        player.getPacketSender().sendMessage("Must specify an item id or name: ::item 995 1000 or ::item coins 1000");
-                        return;
-                    }
-                    int newItemID;
-                    int newItemAmount;
-                    try {
-                        newItemID = Integer.parseInt(arguments[0]);
-                        newItemAmount = arguments.length >= 2 ? Integer.parseInt(arguments[1]) : 1;
-                    } catch (NumberFormatException notNumber) {
-                        int amount = 1;
-                        String[] nameTokens = arguments;
-                        if (arguments.length >= 2) {
-                            try {
-                                amount = Integer.parseInt(arguments[arguments.length - 1]);
-                                nameTokens = Arrays.copyOfRange(arguments, 0, arguments.length - 1);
-                            } catch (NumberFormatException ignore) {
-                            }
-                        }
-                        String itemName = String.join(" ", nameTokens);
-                        newItemID = findItemIdByName(itemName);
-                        if (newItemID == -1) {
-                            player.getPacketSender().sendMessage("No item found matching: " + itemName);
-                            return;
-                        }
-                        newItemAmount = amount;
-                    }
-                    if (newItemID <= 10000 && newItemID >= 0) {
-                        player.getItemAssistant().addItem(newItemID, newItemAmount);
-                        if (player.isBusy()) {
-                            player.getPacketSender().closeAllWindows();
-                        }
-                        // player.getPacketSender().sendMessage("You spawn " + newItemAmount + " × "+ ItemAssistant.getItemName(newItemID) + ".");
-                    } else {
-                        player.getPacketSender().sendMessage("No such item.");
-                    }
-                } catch (Exception e) {
-                }
-                break;
-            case "itemsearch":
-            case "searchitem":
-            case "finditem":
-                if (arguments.length == 0) {
-                    player.getPacketSender().sendMessage("Specify an item name to search: ::itemsearch dragon scimitar");
-                    return;
-                }
-                {
-                    String query = String.join(" ", arguments).toLowerCase();
-                    int found = 0;
-                    int limit = 25;
-                    for (int id = 0; id < ItemDefinition.count(); id++) {
-                        ItemDefinition def = ItemDefinition.lookup(id);
-                        if (def == null) {
-                            continue;
-                        }
-                        String defName = def.getName();
-                        if (defName == null || defName.isEmpty() || defName.equalsIgnoreCase("null")) {
-                            continue;
-                        }
-                        if (defName.toLowerCase().contains(query)) {
-                            found++;
-                            if (found <= limit) {
-                                player.getPacketSender().sendMessage(defName + " - ID: " + id);
-                            }
-                        }
-                    }
-                    if (found == 0) {
-                        player.getPacketSender().sendMessage("No items found matching: " + query);
-                    } else if (found > limit) {
-                        player.getPacketSender().sendMessage("Showing first " + limit + " of " + found + " matches. Refine your search.");
-                    } else {
-                        player.getPacketSender().sendMessage(found + " item(s) found.");
-                    }
-                }
-                break;
             case "master":
                 for (int i = 0; i < 25; i++) {
                     player.playerLevel[i] = 99;
@@ -1379,77 +1090,6 @@ public class Commands implements PacketType {
                 player.getPacketSender().object(Integer.parseInt(arguments[0]), player.absX, player.absY, player.heightLevel, 0, 0);
                 Region.addObject(Integer.parseInt(arguments[0]), player.absX, player.absY, player.heightLevel, 0, 0, false);
                 break;
-            case "npc":
-                try {
-                    if (arguments.length == 0) {
-                        player.getPacketSender().sendMessage("You must specify an ID or name: ::npc 1000 or ::npc goblin");
-                        return;
-                    }
-                    int newNPC;
-                    try {
-                        newNPC = Integer.parseInt(arguments[0]);
-                    } catch (NumberFormatException notNumber) {
-                        String npcName = String.join(" ", arguments);
-                        newNPC = findNpcIdByName(npcName);
-                        if (newNPC == -1) {
-                            player.getPacketSender().sendMessage("No NPC found matching: " + npcName);
-                            return;
-                        }
-                    }
-                    int maxHit = NpcHandler.getNpcListCombat(newNPC) / 10,
-                            attack = NpcHandler.getNpcListCombat(newNPC),
-                            defence = NpcHandler.getNpcListCombat(newNPC);
-                    boolean attackPlayer = NpcHandler.getNpcListCombat(newNPC) > 0;
-                    if (newNPC > 0) {
-                        NpcHandler.spawnNpc(player, newNPC, player.absX, player.absY, player.heightLevel, 0, NpcHandler.getNpcListHP(newNPC), maxHit, attack, defence, attackPlayer, false);
-                        player.getPacketSender().sendMessage("You spawn a " + NpcHandler.getNpcListName(newNPC) + ".");
-                        //player.npcSpawned = newNPC;
-                    } else {
-                        player.getPacketSender().sendMessage("Npc " + newNPC + " does not exist.");
-                    }
-                } catch (Exception e) {
-                }
-                break;
-            case "npcsearch":
-            case "searchnpc":
-            case "findnpc":
-                if (arguments.length == 0) {
-                    player.getPacketSender().sendMessage("Specify an NPC name to search: ::npcsearch goblin");
-                    return;
-                }
-                {
-                    String query = String.join(" ", arguments).toLowerCase();
-                    int found = 0;
-                    int limit = 25;
-                    for (int id = 0; id <= 3789; id++) {
-                        try {
-                            NPCDefinition def = NPCDefinition.forId(id);
-                            if (def == null) {
-                                continue;
-                            }
-                            String defName = def.getName();
-                            if (defName == null || defName.isEmpty() || defName.equalsIgnoreCase("null")) {
-                                continue;
-                            }
-                            if (defName.toLowerCase().contains(query)) {
-                                found++;
-                                if (found <= limit) {
-                                    player.getPacketSender().sendMessage(defName + " - ID: " + id);
-                                }
-                            }
-                        } catch (Exception e) {
-                            break;
-                        }
-                    }
-                    if (found == 0) {
-                        player.getPacketSender().sendMessage("No NPCs found matching: " + query);
-                    } else if (found > limit) {
-                        player.getPacketSender().sendMessage("Showing first " + limit + " of " + found + " matches. Refine your search.");
-                    } else {
-                        player.getPacketSender().sendMessage(found + " NPC(s) found.");
-                    }
-                }
-                break;
             case "cantattack":
                 player.npcCanAttack = !player.npcCanAttack;
                 player.getPacketSender().sendMessage("Npcs " + (player.npcCanAttack ? "can" : "can no longer") + " attack you.");
@@ -1498,53 +1138,5 @@ public class Commands implements PacketType {
                 player.getPlayerAssistant().sendSidebars();
                 break;
         }
-    }
-
-    private static int findItemIdByName(String name) {
-        int exact = -1, partial = -1;
-        for (int id = 0; id < ItemDefinition.count(); id++) {
-            ItemDefinition def = ItemDefinition.lookup(id);
-            if (def == null) {
-                continue;
-            }
-            String defName = def.getName();
-            if (defName == null || defName.isEmpty() || defName.equalsIgnoreCase("null")) {
-                continue;
-            }
-            if (defName.equalsIgnoreCase(name)) {
-                exact = id;
-                break;
-            }
-            if (partial == -1 && defName.toLowerCase().startsWith(name.toLowerCase())) {
-                partial = id;
-            }
-        }
-        return exact != -1 ? exact : partial;
-    }
-
-    private static int findNpcIdByName(String name) {
-        int exact = -1, partial = -1;
-        for (int id = 0; id <= 3789; id++) {
-            try {
-                NPCDefinition def = NPCDefinition.forId(id);
-                if (def == null) {
-                    continue;
-                }
-                String defName = def.getName();
-                if (defName == null || defName.isEmpty() || defName.equalsIgnoreCase("null")) {
-                    continue;
-                }
-                if (defName.equalsIgnoreCase(name)) {
-                    exact = id;
-                    break;
-                }
-                if (partial == -1 && defName.toLowerCase().startsWith(name.toLowerCase())) {
-                    partial = id;
-                }
-            } catch (Exception e) {
-                break;
-            }
-        }
-        return exact != -1 ? exact : partial;
     }
 }
